@@ -1,0 +1,939 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Interactive Radar Chart – Product Comparison</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <!-- Chart.js datalabels plugin -->
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
+  <!-- PapaParse for CSV -->
+  <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+
+  <style>
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      margin: 0;
+      padding: 16px;
+      background: #f5f5f7;
+      color: #111827;
+    }
+    h1 {
+      font-size: 1.5rem;
+      margin-bottom: 0.5rem;
+    }
+    .container {
+      display: grid;
+      grid-template-columns: minmax(320px, 420px) minmax(360px, 1fr);
+      gap: 16px;
+      align-items: flex-start;
+    }
+    .panel {
+      background: #ffffff;
+      border-radius: 12px;
+      padding: 12px 16px;
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.07);
+    }
+    .panel h2 {
+      font-size: 1rem;
+      margin: 0 0 0.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .panel h2 span {
+      font-size: 0.75rem;
+      font-weight: 500;
+      color: #6b7280;
+    }
+    label {
+      font-size: 0.85rem;
+      font-weight: 500;
+      display: block;
+      margin: 0.375rem 0 0.125rem;
+    }
+    input[type="file"],
+    input[type="text"],
+    select,
+    textarea {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 0.4rem 0.5rem;
+      border-radius: 0.45rem;
+      border: 1px solid #d1d5db;
+      font-size: 0.85rem;
+      outline: none;
+    }
+    textarea {
+      min-height: 80px;
+      resize: vertical;
+    }
+    input:focus,
+    select:focus,
+    textarea:focus {
+      border-color: #4f46e5;
+      box-shadow: 0 0 0 1px rgba(79, 70, 229, 0.25);
+    }
+    button {
+      border-radius: 0.5rem;
+      border: none;
+      padding: 0.4rem 0.75rem;
+      font-size: 0.85rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+    .btn-primary {
+      background: #4f46e5;
+      color: #ffffff;
+    }
+    .btn-secondary {
+      background: #e5e7eb;
+      color: #111827;
+    }
+    .btn-primary:hover {
+      background: #4338ca;
+    }
+    .btn-secondary:hover {
+      background: #d1d5db;
+    }
+    .inline {
+      display: inline-flex;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+      margin-top: 0.375rem;
+    }
+    .small-text {
+      font-size: 0.75rem;
+      color: #6b7280;
+    }
+    .section {
+      margin-bottom: 0.75rem;
+      border-top: 1px solid #f3f4f6;
+      padding-top: 0.625rem;
+    }
+    .pill {
+      display: inline-block;
+      padding: 0.125rem 0.375rem;
+      border-radius: 999px;
+      background: #eef2ff;
+      color: #3730a3;
+      font-size: 0.7rem;
+      margin-left: 0.375rem;
+    }
+    .metrics-list {
+      border: 1px solid #e5e7eb;
+      border-radius: 0.5rem;
+      padding: 0.4rem;
+      background: #f9fafb;
+      font-size: 0.8rem;
+      overflow-y: auto;
+    }
+    .metrics-list div {
+      display: flex;
+      align-items: center;
+      gap: 0.3125rem;
+      margin-bottom: 0.25rem;
+    }
+    .metrics-list input[type="text"] {
+      flex: 1 1 auto;
+      font-size: 0.8rem;
+      padding: 0.25rem 0.35rem;
+    }
+    .metrics-list label.inline-label {
+      display: flex;
+      align-items: center;
+      gap: 0.25rem;
+      margin: 0;
+      white-space: nowrap;
+    }
+    table {
+      border-collapse: collapse;
+      width: 100%;
+      font-size: 0.75rem;
+    }
+    table th,
+    table td {
+      border: 1px solid #e5e7eb;
+      padding: 0.25rem 0.35rem;
+      text-align: left;
+    }
+    table th {
+      background: #f3f4f6;
+      font-weight: 600;
+    }
+    .preview-wrapper {
+      max-height: 200px;
+      overflow: auto;
+      border-radius: 0.5rem;
+      border: 1px solid #e5e7eb;
+      background: #f9fafb;
+      margin-top: 0.375rem;
+    }
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 0.375rem;
+      margin-top: 0.375rem;
+      font-size: 0.8rem;
+    }
+    .tagline {
+      font-size: 0.75rem;
+      color: #6b7280;
+      margin-bottom: 0.75rem;
+    }
+    @media (max-width: 880px) {
+      .container {
+        grid-template-columns: 1fr;
+      }
+      .chart-wrapper {
+        height: 500px;
+      }
+      body {
+        padding: 8px;
+      }
+      h1 {
+        font-size: 1.25rem;
+      }
+    }
+    @media (max-width: 480px) {
+      .chart-wrapper {
+        height: 400px;
+      }
+      .panel {
+        padding: 8px 12px;
+      }
+    }
+    /* Radar chart container so Chart.js has a stable box to render into */
+    .chart-section {
+      margin-top: 0.8125rem;
+    }
+
+    .chart-wrapper {
+      position: relative;
+      height: 1000px;      /* <- control chart height here */
+      max-width: 100%;
+    }
+
+    /* Let Chart.js fully fill the wrapper without causing layout thrash */
+    #radarChart {
+      display: block;
+      width: 100% !important;
+      height: 100% !important;
+    }
+  </style>
+</head>
+<body>
+  <h1>Interactive Radar Chart – Product Comparison</h1>
+  <p class="tagline">
+    Load CSV → choose label & metrics → filter → compare products on a radar chart.
+  </p>
+
+  <div class="container">
+    <!-- LEFT: Controls -->
+    <div class="panel">
+      <h2>
+        Data & Controls
+        <span>Step-by-step</span>
+      </h2>
+
+      <!-- Data input -->
+      <div class="section">
+        <label for="csvFileInput">1. Load CSV file</label>
+        <input type="file" id="csvFileInput" accept=".csv,text/csv" />
+        <div class="small-text">
+          Or paste CSV below and click “Load from text”.
+        </div>
+        <label for="csvText">CSV text</label>
+        <textarea id="csvText" placeholder="Paste CSV here..."></textarea>
+        <div class="inline">
+          <button class="btn-secondary" id="loadTextBtn">Load from text</button>
+          <button class="btn-secondary" id="loadSampleBtn">Load sample data</button>
+        </div>
+      </div>
+
+      <!-- Column mapping -->
+      <div class="section" id="mappingSection" style="display:none;">
+        <h3 style="font-size:0.95rem; margin:0 0 0.375rem;">2. Columns & Label</h3>
+        <label for="labelColumnSelect">Label column (e.g. Product Name)</label>
+        <select id="labelColumnSelect"></select>
+        <div class="small-text">
+          Each unique value here becomes a dataset on the radar chart.
+        </div>
+      </div>
+
+      <!-- Metrics -->
+      <div class="section" id="metricsSection" style="display:none;">
+        <h3 style="font-size:0.95rem; margin:0 0 0.375rem;">
+          3. Metrics <span class="pill">numeric columns</span>
+        </h3>
+        <div class="small-text">
+          Select which numeric columns to use as metrics and optionally rename them.
+        </div>
+        <div class="metrics-list" id="metricsContainer"></div>
+        <div style="margin-top:0.5rem;">
+          <button class="btn-secondary" id="switchRowsColsBtn" style="display:none;">
+            <span>🔄</span> Switch Rows ↔ Columns
+          </button>
+        </div>
+      </div>
+
+      <!-- Product selection + update -->
+      <div class="section" id="itemsSection" style="display:none;">
+        <h3 style="font-size:0.95rem; margin:0 0 0.375rem;">4. Choose items to compare</h3>
+        <label for="itemSelect">Items (Ctrl/Cmd+click to multi-select)</label>
+        <select id="itemSelect" multiple></select>
+        <div class="small-text">
+          If none selected, all items will be shown. Chart updates automatically.
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT: Preview & Chart -->
+    <div class="panel">
+      <h2>
+        Data Preview
+        <span>First 10 rows</span>
+      </h2>
+      <div id="previewContainer" class="preview-wrapper">
+        <div class="small-text" style="padding:0.5rem;">
+          Load a CSV to see a preview here.
+        </div>
+      </div>
+
+      <div class="section chart-section">
+        <h2>
+          Radar Chart
+          <span>Interactive</span>
+        </h2>
+        <div class="checkbox-row" style="margin-bottom: 0.5rem;">
+          <label class="inline-label" style="cursor: pointer;">
+            <input type="checkbox" id="showNumbersCheckbox" />
+            <span>Show numbers near dots</span>
+          </label>
+        </div>
+        <div class="chart-wrapper">
+          <canvas id="radarChart"></canvas>
+        </div>
+      </div>
+    </div>
+
+  <script>
+    // --- State ---
+    let rawData = [];          // Array of row objects
+    let columns = [];          // All column names
+    let numericColumns = [];   // Detected numeric columns (metrics)
+    let categoricalColumns = []; // Non-numeric columns
+    let metricsState = {};     // { colName: { active: bool, label: string } }
+    let currentChart = null;
+    let isRowsColsSwitched = false; // Whether metrics and items are switched
+    let showNumbers = false;   // Whether to show numbers near dots
+
+    const csvFileInput = document.getElementById("csvFileInput");
+    const csvText = document.getElementById("csvText");
+    const loadTextBtn = document.getElementById("loadTextBtn");
+    const loadSampleBtn = document.getElementById("loadSampleBtn");
+
+    const previewContainer = document.getElementById("previewContainer");
+
+    const mappingSection = document.getElementById("mappingSection");
+    const labelColumnSelect = document.getElementById("labelColumnSelect");
+
+    const metricsSection = document.getElementById("metricsSection");
+    const metricsContainer = document.getElementById("metricsContainer");
+
+    const itemsSection = document.getElementById("itemsSection");
+    const itemSelect = document.getElementById("itemSelect");
+
+    const radarCanvas = document.getElementById("radarChart");
+    const switchRowsColsBtn = document.getElementById("switchRowsColsBtn");
+    const showNumbersCheckbox = document.getElementById("showNumbersCheckbox");
+
+    // Debounce function to prevent too many chart updates when typing
+    let debounceTimer = null;
+    function debounceUpdateChart(delay = 300) {
+      clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(() => {
+        renderRadarChart();
+      }, delay);
+    }
+
+    // --- CSV loading helpers ---
+    function parseCsvText(text) {
+      const result = Papa.parse(text.trim(), {
+        header: true,
+        dynamicTyping: false,
+        skipEmptyLines: true
+      });
+      if (result.errors && result.errors.length) {
+        console.error(result.errors);
+        alert("Error parsing CSV: " + result.errors[0].message);
+        return;
+      }
+      if (!result.data || !result.data.length) {
+        alert("No data rows found in CSV.");
+        return;
+      }
+      rawData = result.data;
+      columns = result.meta.fields || Object.keys(rawData[0] || {});
+      inferColumnTypes();
+      buildUIAfterDataLoad();
+      renderPreviewTable();
+      // Auto-update chart after data loads
+      setTimeout(() => renderRadarChart(), 100);
+    }
+
+    function inferColumnTypes() {
+      numericColumns = [];
+      categoricalColumns = [];
+
+      const sampleSize = Math.min(rawData.length, 50);
+
+      columns.forEach(col => {
+        let numericCount = 0;
+        let nonEmptyCount = 0;
+
+        for (let i = 0; i < sampleSize; i++) {
+          const val = rawData[i][col];
+          if (val === null || val === undefined || val === "") continue;
+          nonEmptyCount++;
+          const num = Number(val);
+          if (!isNaN(num)) numericCount++;
+        }
+
+        // Heuristic: if most non-empty values are numeric, treat as numeric
+        if (nonEmptyCount > 0 && numericCount / nonEmptyCount > 0.7) {
+          numericColumns.push(col);
+        } else {
+          categoricalColumns.push(col);
+        }
+      });
+
+      // Initialize metrics state
+      metricsState = {};
+      numericColumns.forEach(col => {
+        metricsState[col] = {
+          active: true,
+          label: col
+        };
+      });
+    }
+
+    function buildUIAfterDataLoad() {
+      // Show sections
+      mappingSection.style.display = "block";
+      metricsSection.style.display = "block";
+      itemsSection.style.display = "block";
+
+      // Label column select
+      labelColumnSelect.innerHTML = "";
+      columns.forEach(col => {
+        const opt = document.createElement("option");
+        opt.value = col;
+        opt.textContent = col;
+        labelColumnSelect.appendChild(opt);
+      });
+
+      // Try to guess a label column (first non-numeric)
+      if (categoricalColumns.length) {
+        labelColumnSelect.value = categoricalColumns[0];
+      }
+
+      // Metrics UI
+      renderMetricsControls();
+
+      // Items UI
+      populateItemSelect();
+    }
+
+    function renderMetricsControls() {
+      metricsContainer.innerHTML = "";
+      if (!numericColumns.length) {
+        metricsContainer.innerHTML = "<div>No numeric columns detected.</div>";
+        switchRowsColsBtn.style.display = "none";
+        return;
+      }
+
+      switchRowsColsBtn.style.display = "inline-flex";
+
+      // Add "Select all" checkbox at the top
+      const selectAllRow = document.createElement("div");
+      selectAllRow.style.marginBottom = "0.5rem";
+      selectAllRow.style.paddingBottom = "0.5rem";
+      selectAllRow.style.borderBottom = "1px solid #e5e7eb";
+      
+      const selectAllLabel = document.createElement("label");
+      selectAllLabel.className = "inline-label";
+      selectAllLabel.style.fontWeight = "600";
+      selectAllLabel.style.cursor = "pointer";
+      
+      const selectAllCheckbox = document.createElement("input");
+      selectAllCheckbox.type = "checkbox";
+      selectAllCheckbox.id = "selectAllMetrics";
+      
+      // Check if all metrics are currently selected
+      const allSelected = numericColumns.every(col => {
+        const state = metricsState[col] || { active: false, label: col };
+        return state.active;
+      });
+      selectAllCheckbox.checked = allSelected;
+      
+      selectAllCheckbox.addEventListener("change", () => {
+        const shouldSelectAll = selectAllCheckbox.checked;
+        numericColumns.forEach(col => {
+          if (!metricsState[col]) {
+            metricsState[col] = { active: false, label: col };
+          }
+          metricsState[col].active = shouldSelectAll;
+        });
+        // Re-render to update individual checkboxes
+        renderMetricsControls();
+        renderRadarChart();
+      });
+      
+      const selectAllSpan = document.createElement("span");
+      selectAllSpan.textContent = "Select all";
+      
+      selectAllLabel.appendChild(selectAllCheckbox);
+      selectAllLabel.appendChild(selectAllSpan);
+      selectAllRow.appendChild(selectAllLabel);
+      metricsContainer.appendChild(selectAllRow);
+
+      numericColumns.forEach(col => {
+        const state = metricsState[col] || { active: false, label: col };
+
+        const row = document.createElement("div");
+
+        const labelWrap = document.createElement("label");
+        labelWrap.className = "inline-label";
+
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.checked = state.active;
+        checkbox.dataset.metricCol = col;
+        checkbox.addEventListener("change", () => {
+          metricsState[col].active = checkbox.checked;
+          // Update "Select all" checkbox state
+          const allSelected = numericColumns.every(c => {
+            const s = metricsState[c] || { active: false, label: c };
+            return s.active;
+          });
+          selectAllCheckbox.checked = allSelected;
+          renderRadarChart();
+        });
+
+        const span = document.createElement("span");
+        span.textContent = col;
+
+        labelWrap.appendChild(checkbox);
+        labelWrap.appendChild(span);
+
+        const textInput = document.createElement("input");
+        textInput.type = "text";
+        textInput.value = state.label;
+        textInput.addEventListener("input", () => {
+          metricsState[col].label = textInput.value || col;
+          debounceUpdateChart();
+        });
+
+        row.appendChild(labelWrap);
+        row.appendChild(textInput);
+        metricsContainer.appendChild(row);
+      });
+      
+      // Dynamic height: adjust based on number of metrics (each row ~32px, add extra for select all)
+      const rowHeight = 32;
+      const minHeight = 60;
+      const maxHeight = 400;
+      const calculatedHeight = Math.min(Math.max((numericColumns.length + 1) * rowHeight, minHeight), maxHeight);
+      metricsContainer.style.height = calculatedHeight + "px";
+      metricsContainer.style.maxHeight = calculatedHeight + "px";
+    }
+
+    function populateItemSelect() {
+      const labelCol = labelColumnSelect.value;
+      itemSelect.innerHTML = "";
+      if (!labelCol) return;
+
+      // Add "All" option at the top (selected by default)
+      const allOpt = document.createElement("option");
+      allOpt.value = "__ALL__";
+      allOpt.textContent = "All";
+      allOpt.selected = true;
+      itemSelect.appendChild(allOpt);
+
+      const labels = Array.from(
+        new Set(rawData.map(r => r[labelCol]).filter(v => v !== null && v !== undefined && v !== ""))
+      ).sort((a, b) => String(a).localeCompare(String(b)));
+
+      labels.forEach(val => {
+        const opt = document.createElement("option");
+        opt.value = val;
+        opt.textContent = val;
+        itemSelect.appendChild(opt);
+      });
+      
+      // Dynamic size: show all items up to 15, then cap at 15 with scrolling (add 1 for "All" option)
+      const itemCount = labels.length + 1;
+      const minSize = 3;
+      const maxSize = 15;
+      itemSelect.size = Math.min(Math.max(itemCount, minSize), maxSize);
+    }
+
+    function renderPreviewTable() {
+      if (!rawData.length) {
+        previewContainer.innerHTML = "<div class='small-text' style='padding:0.5rem;'>No data loaded.</div>";
+        return;
+      }
+
+      const maxRows = 10;
+      const table = document.createElement("table");
+      const thead = document.createElement("thead");
+      const tbody = document.createElement("tbody");
+
+      const headerRow = document.createElement("tr");
+      columns.forEach(col => {
+        const th = document.createElement("th");
+        th.textContent = col;
+        headerRow.appendChild(th);
+      });
+      thead.appendChild(headerRow);
+
+      for (let i = 0; i < Math.min(rawData.length, maxRows); i++) {
+        const row = document.createElement("tr");
+        columns.forEach(col => {
+          const td = document.createElement("td");
+          td.textContent = rawData[i][col];
+          row.appendChild(td);
+        });
+        tbody.appendChild(row);
+      }
+
+      table.appendChild(thead);
+      table.appendChild(tbody);
+      previewContainer.innerHTML = "";
+      previewContainer.appendChild(table);
+    }
+
+    // --- Chart data prep ---
+    function getSelectedItems() {
+      const selected = Array.from(itemSelect.selectedOptions).map(o => o.value);
+      // If "All" is selected, return empty array to show all items
+      if (selected.includes("__ALL__")) {
+        return [];
+      }
+      return selected;
+    }
+
+    function buildChartData() {
+      if (!rawData.length) {
+        return null;
+      }
+
+      const labelCol = labelColumnSelect.value;
+      if (!labelCol) {
+        return null;
+      }
+
+      const activeMetrics = numericColumns.filter(col => metricsState[col] && metricsState[col].active);
+      if (!activeMetrics.length) {
+        return null;
+      }
+
+      if (isRowsColsSwitched) {
+        // Switched mode: Metrics become datasets, Items become axes
+        const selectedItems = getSelectedItems();
+        const allItems = Array.from(
+          new Set(rawData.map(r => r[labelCol]).filter(v => v !== null && v !== undefined && v !== ""))
+        ).sort((a, b) => String(a).localeCompare(String(b)));
+        
+        const itemsToUse = selectedItems.length > 0 && !selectedItems.includes("__ALL__") 
+          ? selectedItems 
+          : allItems;
+
+        if (!itemsToUse.length) {
+          return null;
+        }
+
+        // Group by label column (same as normal mode) to handle duplicates
+        const groupMap = new Map();
+        rawData.forEach(row => {
+          const key = row[labelCol];
+          if (key === null || key === undefined || key === "") return;
+          if (!itemsToUse.includes(String(key))) return;
+          if (!groupMap.has(key)) {
+            groupMap.set(key, row);
+          }
+        });
+
+        if (!groupMap.size) {
+          return null;
+        }
+
+        // Each metric becomes a dataset
+        const datasets = [];
+        activeMetrics.forEach(metricCol => {
+          const metricLabel = metricsState[metricCol].label || metricCol;
+          const data = itemsToUse.map(item => {
+            const row = groupMap.get(item);
+            if (!row) return null;
+            const num = Number(row[metricCol]);
+            return isNaN(num) ? null : num;
+          });
+
+          datasets.push({
+            label: metricLabel,
+            data,
+            fill: true
+          });
+        });
+
+        return {
+          labels: itemsToUse.map(item => String(item)),
+          datasets
+        };
+      } else {
+        // Normal mode: Items become datasets, Metrics become axes
+        const selectedItems = getSelectedItems();
+        const groupMap = new Map(); // label -> first row
+
+        rawData.forEach(row => {
+          const key = row[labelCol];
+          if (key === null || key === undefined || key === "") return;
+          if (selectedItems.length && !selectedItems.includes(String(key))) return;
+
+          if (!groupMap.has(key)) {
+            groupMap.set(key, row);
+          }
+        });
+
+        if (!groupMap.size) {
+          return null;
+        }
+
+        // Prepare metric arrays
+        const metricLabels = activeMetrics.map(col => metricsState[col].label || col);
+
+        const datasets = [];
+        for (const [label, row] of groupMap.entries()) {
+          const data = activeMetrics.map(col => {
+            const num = Number(row[col]);
+            if (isNaN(num)) return null;
+            return num;
+          });
+
+          datasets.push({
+            label: String(label),
+            data,
+            fill: true
+          });
+        }
+
+        return {
+          labels: metricLabels,
+          datasets
+        };
+      }
+    }
+
+    function renderRadarChart() {
+      const chartData = buildChartData();
+      if (!chartData) {
+        // Show empty state if no valid data
+        if (currentChart) {
+          currentChart.destroy();
+          currentChart = null;
+        }
+        return;
+      }
+
+      if (currentChart) {
+        currentChart.destroy();
+        currentChart = null;
+      }
+
+      const ctx = radarCanvas.getContext("2d");
+      
+      // Configure datalabels plugin
+      const datalabelsConfig = showNumbers ? {
+        anchor: 'end',
+        align: 'end',
+        offset: 4,
+        color: '#111827',
+        font: {
+          size: 10,
+          weight: '500'
+        },
+        formatter: (value) => {
+          if (value === null || value === undefined) return '';
+          const rounded = Math.round(value);
+          return rounded.toString();
+        }
+      } : false;
+
+      currentChart = new Chart(ctx, {
+        type: "radar",
+        data: chartData,
+        plugins: showNumbers ? [ChartDataLabels] : [],
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          layout: {
+            padding: {
+              top: Math.round(16),
+              right: Math.round(16),
+              bottom: Math.round(16),
+              left: Math.round(16)
+            }
+          },
+          plugins: {
+            legend: {
+              position: "top"
+            },
+            tooltip: {
+              enabled: true
+            },
+            datalabels: datalabelsConfig
+          },
+          scales: {
+            r: {
+              beginAtZero: true,
+              ticks: {
+                showLabelBackdrop: false,
+                font: { size: 10 },
+                stepSize: 1 // Ensure integer step sizes
+              },
+              pointLabels: {
+                font: { size: 11 },
+                padding: 12
+              }
+            }
+          }
+        }
+      });
+    }
+
+    // --- Event listeners ---
+    csvFileInput.addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      Papa.parse(file, {
+        header: true,
+        dynamicTyping: false,
+        skipEmptyLines: true,
+        complete: (results) => {
+          if (results.errors && results.errors.length) {
+            console.error(results.errors);
+            alert("Error parsing CSV: " + results.errors[0].message);
+            return;
+          }
+          rawData = results.data;
+          columns = results.meta.fields || Object.keys(rawData[0] || {});
+          inferColumnTypes();
+          buildUIAfterDataLoad();
+          renderPreviewTable();
+          // Auto-update chart after data loads
+          setTimeout(() => renderRadarChart(), 100);
+        }
+      });
+    });
+
+    loadTextBtn.addEventListener("click", () => {
+      const text = csvText.value;
+      if (!text.trim()) {
+        alert("Please paste CSV text first.");
+        return;
+      }
+      parseCsvText(text);
+    });
+
+    loadSampleBtn.addEventListener("click", () => {
+      const sample = `Product,Category,Price,Performance,Durability,Design,Support
+Alpha,Basic,199,70,60,65,80
+Beta,Basic,249,75,72,68,75
+Gamma,Premium,399,88,85,90,82
+Delta,Premium,449,92,80,95,78
+Epsilon,Enterprise,899,95,93,88,90`;
+      csvText.value = sample;
+      parseCsvText(sample);
+    });
+
+    labelColumnSelect.addEventListener("change", () => {
+      populateItemSelect();
+      renderRadarChart();
+    });
+
+    itemSelect.addEventListener("change", (e) => {
+      const selected = Array.from(e.target.selectedOptions).map(o => o.value);
+      
+      // If "All" is selected, deselect all other options
+      if (selected.includes("__ALL__")) {
+        Array.from(itemSelect.options).forEach(opt => {
+          if (opt.value !== "__ALL__") {
+            opt.selected = false;
+          }
+        });
+      } else {
+        // If any other option is selected, deselect "All"
+        const allOpt = Array.from(itemSelect.options).find(opt => opt.value === "__ALL__");
+        if (allOpt) {
+          allOpt.selected = false;
+        }
+      }
+      
+      renderRadarChart();
+    });
+
+    switchRowsColsBtn.addEventListener("click", () => {
+      isRowsColsSwitched = !isRowsColsSwitched;
+      renderRadarChart();
+    });
+
+    showNumbersCheckbox.addEventListener("change", () => {
+      showNumbers = showNumbersCheckbox.checked;
+      renderRadarChart();
+    });
+
+    // Initial empty chart (nice default)
+    window.addEventListener("load", () => {
+      const ctx = radarCanvas.getContext("2d");
+      currentChart = new Chart(ctx, {
+        type: "radar",
+        data: {
+          labels: ["Metric A", "Metric B", "Metric C"],
+          datasets: [{
+            label: "Example",
+            data: [60, 70, 80],
+            fill: true
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          layout: {
+            padding: {
+              top: Math.round(16),
+              right: Math.round(16),
+              bottom: Math.round(16),
+              left: Math.round(16)
+            }
+          },
+          plugins: {
+            legend: { position: "top" }
+          },
+          scales: {
+            r: {
+              beginAtZero: true,
+              ticks: {
+                stepSize: 1
+              }
+            }
+          }
+        }
+      });
+    });
+  </script>
+</body>
+</html>
